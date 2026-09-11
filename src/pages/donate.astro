@@ -6,6 +6,7 @@ import { url } from '../utils/links';
 
 const stripeLink = siteConfig.donation.stripeLink;
 const stripeAmountLinks: Record<string, string> = siteConfig.donation.stripeAmountLinks || {};
+const stripeRecurringLinks: Record<string, string> = siteConfig.donation.stripeRecurringLinks || {};
 const zelleEmail = siteConfig.donation.zelleEmail;
 const paypalEmail = siteConfig.donation.paypalEmail;
 const presetAmounts = siteConfig.donation.presetAmounts || [10, 20, 50];
@@ -13,6 +14,13 @@ const hasStripe = stripeLink && stripeLink.length > 0;
 const hasPaypal = paypalEmail && paypalEmail.length > 0;
 const giveUrl = url('/give');
 const paypalDonateUrl = hasPaypal ? `https://www.paypal.com/donate?business=${encodeURIComponent(paypalEmail)}&currency_code=USD` : '';
+
+// Only amounts with a configured recurring link are offered in Monthly mode.
+const recurringAmounts = Object.keys(stripeRecurringLinks)
+  .map(Number)
+  .filter((amount) => stripeRecurringLinks[String(amount)])
+  .sort((a, b) => a - b);
+const hasRecurring = recurringAmounts.length > 0;
 
 function getAmountUrl(amount: number): string {
   return url(`/give/${amount}`);
@@ -55,28 +63,71 @@ function getAmountUrl(amount: number): string {
               Choose an amount below. Secure payment via Stripe.
             </p>
 
-            <!-- Preset Amount Buttons -->
-            <div class="grid grid-cols-3 gap-3 mb-4">
-              {presetAmounts.map((amount: number) => (
-                <a
-                  href={getAmountUrl(amount)}
-                  class="flex items-center justify-center py-3.5 bg-white text-primary-700 rounded-xl font-bold text-lg hover:bg-primary-50 transition-colors shadow-md"
+            {hasRecurring && (
+              <div role="group" aria-label="Donation frequency" class="flex bg-white/10 rounded-xl p-1 mb-5">
+                <button
+                  type="button"
+                  id="donation-freq-onetime-btn"
+                  aria-pressed="true"
+                  aria-controls="donation-onetime"
+                  class="donation-freq-btn flex-1 py-2 rounded-lg text-sm font-semibold transition-colors bg-white text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  ${amount}
-                </a>
-              ))}
+                  One-time
+                </button>
+                <button
+                  type="button"
+                  id="donation-freq-monthly-btn"
+                  aria-pressed="false"
+                  aria-controls="donation-monthly"
+                  class="donation-freq-btn flex-1 py-2 rounded-lg text-sm font-semibold transition-colors text-white/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  Monthly
+                </button>
+              </div>
+            )}
+
+            <!-- One-time Amounts -->
+            <div id="donation-onetime">
+              <!-- Preset Amount Buttons -->
+              <div class="grid grid-cols-3 gap-3 mb-4">
+                {presetAmounts.map((amount: number) => (
+                  <a
+                    href={getAmountUrl(amount)}
+                    class="flex items-center justify-center py-3.5 bg-white text-primary-700 rounded-xl font-bold text-lg hover:bg-primary-50 transition-colors shadow-md"
+                  >
+                    ${amount}
+                  </a>
+                ))}
+              </div>
+
+              <!-- Custom Amount Button -->
+              <a
+                href={giveUrl}
+                class="flex items-center justify-center w-full py-3.5 bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 rounded-xl font-semibold hover:bg-white/30 transition-colors"
+              >
+                Custom Amount
+                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
+              </a>
             </div>
 
-            <!-- Custom Amount Button -->
-            <a
-              href={giveUrl}
-              class="flex items-center justify-center w-full py-3.5 bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 rounded-xl font-semibold hover:bg-white/30 transition-colors"
-            >
-              Custom Amount
-              <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
-            </a>
+            <!-- Monthly (Recurring) Amounts -->
+            {hasRecurring && (
+              <div id="donation-monthly" hidden>
+                <div class="grid grid-cols-2 gap-3 mb-1">
+                  {recurringAmounts.map((amount: number) => (
+                    <a
+                      href={stripeRecurringLinks[String(amount)]}
+                      class="flex flex-col items-center justify-center py-3.5 bg-white text-primary-700 rounded-xl font-bold text-lg hover:bg-primary-50 transition-colors shadow-md"
+                    >
+                      ${amount}
+                      <span class="text-xs font-normal text-primary-500">/ month</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <p class="text-xs text-white/50 mt-4 text-center">Apple Pay · Google Pay · Credit / Debit</p>
           </div>
@@ -236,6 +287,36 @@ function getAmountUrl(amount: number): string {
       </div>
     </div>
   </section>
+
+  {hasRecurring && (
+    <script>
+      const onetimeBtn = document.getElementById('donation-freq-onetime-btn');
+      const monthlyBtn = document.getElementById('donation-freq-monthly-btn');
+      const onetimePanel = document.getElementById('donation-onetime');
+      const monthlyPanel = document.getElementById('donation-monthly');
+
+      function setFrequency(frequency: 'onetime' | 'monthly') {
+        const isMonthly = frequency === 'monthly';
+
+        onetimePanel?.toggleAttribute('hidden', isMonthly);
+        monthlyPanel?.toggleAttribute('hidden', !isMonthly);
+
+        onetimeBtn?.setAttribute('aria-pressed', String(!isMonthly));
+        monthlyBtn?.setAttribute('aria-pressed', String(isMonthly));
+
+        onetimeBtn?.classList.toggle('bg-white', !isMonthly);
+        onetimeBtn?.classList.toggle('text-primary-700', !isMonthly);
+        onetimeBtn?.classList.toggle('text-white/80', isMonthly);
+
+        monthlyBtn?.classList.toggle('bg-white', isMonthly);
+        monthlyBtn?.classList.toggle('text-primary-700', isMonthly);
+        monthlyBtn?.classList.toggle('text-white/80', !isMonthly);
+      }
+
+      onetimeBtn?.addEventListener('click', () => setFrequency('onetime'));
+      monthlyBtn?.addEventListener('click', () => setFrequency('monthly'));
+    </script>
+  )}
 
   <!-- Tax Deductible Notice -->
   <section class="py-8 bg-primary-50">
