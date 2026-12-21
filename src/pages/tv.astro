@@ -65,6 +65,10 @@ function displayIqama(key: string): string {
         --jummah-b: #17404c;
         --jummah-label: #b9d3d8;
         --warn: #fb923c;
+
+        /* Background texture: swap to tv-bg-geometric.jpg (opacity ~0.22) for a gold tile pattern */
+        --bg-image: url('/images/tv-bg-calligraphy.jpg');
+        --bg-opacity: 0.2;
       }
 
       @supports (width: min(1px, 2px)) {
@@ -98,7 +102,19 @@ function displayIqama(key: string): string {
           radial-gradient(90% 80% at 0% 110%, rgba(47, 70, 184, 0.16) 0%, transparent 55%),
           linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
         overflow: hidden;
+        position: relative;
       }
+
+      .screen::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--bg-image) right top / cover no-repeat;
+        opacity: var(--bg-opacity);
+        pointer-events: none;
+      }
+
+      .screen > * { position: relative; z-index: 1; }
 
       /* ── Header ── */
       .top-bar {
