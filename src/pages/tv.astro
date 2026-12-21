@@ -34,6 +34,14 @@ function displayIqama(key: string): string {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#06100d" />
     <meta name="build-id" content={buildId} />
+    <script>
+      // ?theme=light (and optionally &bg=mandala) for light TVs; dark is the default
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.get('theme') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+        if (q.get('bg')) document.documentElement.setAttribute('data-bg', q.get('bg'));
+      })();
+    </script>
     <title>Prayer Times - {siteConfig.siteName}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +73,12 @@ function displayIqama(key: string): string {
         --jummah-b: #17404c;
         --jummah-label: #b9d3d8;
         --warn: #fb923c;
+        --accent: var(--gold);
+        --arabic: var(--mint);
+        --iqama: #e6eee9;
+        --row-bg: rgba(255, 255, 255, 0.05);
+        --header-bg: linear-gradient(180deg, #0b1d17 0%, #08150f 100%);
+        --footer-bg: #0a1914;
 
         /* Background texture: swap to tv-bg-geometric.jpg (opacity ~0.22) for a gold tile pattern */
         --bg-image: url('/images/tv-bg-calligraphy.jpg');
@@ -123,7 +137,7 @@ function displayIqama(key: string): string {
         justify-content: space-between;
         padding: calc(var(--u) * 0.9) calc(var(--u) * 2.4);
         border-bottom: 1px solid rgba(247, 201, 92, 0.45);
-        background: linear-gradient(180deg, #0b1d17 0%, #08150f 100%);
+        background: var(--header-bg);
       }
 
       .brand { display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
@@ -230,7 +244,7 @@ function displayIqama(key: string): string {
         margin-left: 0.2em;
         font-size: 1.3em;
         font-weight: 800;
-        color: var(--gold);
+        color: var(--accent);
         font-variant-numeric: tabular-nums;
       }
 
@@ -307,7 +321,7 @@ function displayIqama(key: string): string {
       }
 
       .qr-scan-label {
-        color: var(--gold);
+        color: var(--accent);
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.1em;
@@ -357,7 +371,7 @@ function displayIqama(key: string): string {
       }
 
       .prayer-row {
-        background: rgba(255, 255, 255, 0.05);
+        background: var(--row-bg);
         transition: background 0.4s, border-color 0.4s, opacity 0.4s;
       }
 
@@ -387,14 +401,14 @@ function displayIqama(key: string): string {
         font-size: calc(var(--u) * 2.9);
         font-weight: 700;
         line-height: 1;
-        color: var(--mint);
+        color: var(--arabic);
       }
 
       .iqama-time-cell {
         text-align: right;
         font-size: calc(var(--u) * 2.7);
         font-weight: 800;
-        color: #e6eee9;
+        color: var(--iqama);
         font-variant-numeric: tabular-nums;
       }
 
@@ -469,7 +483,7 @@ function displayIqama(key: string): string {
 
       /* Info bar + message bar share one surface */
       .footer-bar {
-        background: #0a1914;
+        background: var(--footer-bg);
         border-top: 1px solid rgba(247, 201, 92, 0.45);
       }
 
@@ -541,6 +555,44 @@ function displayIqama(key: string): string {
       .msg-text.long { font-size: calc(var(--u) * 1.1); }
       .msg-bar.fading .msg-text, .msg-bar.fading .msg-tag { opacity: 0; }
       .msg-tag { transition: opacity 0.6s ease; }
+
+      /* ── Light theme: open /tv/?theme=light (optional &bg=mandala) ── */
+      html[data-theme='light'] {
+        --bg-0: #f3f5f2;
+        --bg-1: #e8edea;
+        --surface: rgba(255, 255, 255, 0.78);
+        --line: rgba(16, 35, 28, 0.14);
+        --text: #10231c;
+        --muted: #44594f;
+        --accent: #8a5200;
+        --arabic: #0b6b4c;
+        --iqama: #10231c;
+        --row-bg: rgba(255, 255, 255, 0.88);
+        --active-a: #0a4a37;
+        --active-b: #0b5d44;
+        --jummah-a: #14414f;
+        --jummah-b: #1a5163;
+        --header-bg: linear-gradient(180deg, #0d5a40 0%, #0a4a37 100%);
+        --footer-bg: rgba(255, 255, 255, 0.9);
+        --bg-image: url('/images/tv-bg-light-calligraphy.jpg');
+        --bg-opacity: 1;
+      }
+
+      html[data-theme='light'][data-bg='mandala'] { --bg-image: url('/images/tv-bg-light-mandala.jpg'); }
+      html[data-theme='light'] .top-bar { --text: #f4f8f5; --muted: #d3e6dc; color: #f4f8f5; }
+      html[data-theme='light'] .prayer-row { box-shadow: 0 1px 3px rgba(16, 35, 28, 0.1); }
+      html[data-theme='light'] .prayer-row.active-row { box-shadow: 0 4px 16px rgba(11, 93, 68, 0.35); }
+      html[data-theme='light'] .side-qr { box-shadow: 0 0 0 1px rgba(16, 35, 28, 0.18); }
+      html[data-theme='light'] .jummah-row { color: #f4f8f5; }
+      html[data-theme='light'] .info-icon--sunrise svg,
+      html[data-theme='light'] .info-icon--sunset svg { stroke: #b45309; }
+      html[data-theme='light'] .info-icon--duha svg { stroke: #a16207; }
+      html[data-theme='light'] .info-icon--weather svg { stroke: #1d4ed8; }
+      html[data-theme='light'] .next-box.soon { color: #9a3412; }
+      html[data-theme='light'] .next-box.soon .next-count { color: #c2410c; }
+      html[data-theme='light'] .hero-card.soon-card {
+        background: linear-gradient(160deg, rgba(251, 146, 60, 0.3), rgba(251, 146, 60, 0.12));
+      }
 
       /* ── Status pills (offline / keep-awake hint) ── */
       .pill {
