@@ -18,7 +18,7 @@ function displayIqama(key: string): string {
   if (!val) return '--:--';
   const v = val.trim().toLowerCase();
   if (v === 'same' || v === 'adhan' || v.startsWith('+') || /^\d{1,3}$/.test(v)) return '--:--';
-  return val;
+  return val.replace(/^0(\d:)/, '$1');
 }
 ---
 
@@ -27,21 +27,58 @@ function displayIqama(key: string): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#06100d" />
     <title>Prayer Times - {siteConfig.siteName}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Amiri:wght@400;700&family=Playfair+Display:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Amiri:wght@400;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
+      /*
+       * Everything is sized in --u, which equals 1% of the width of a 16:9 stage.
+       * Wide TVs (16:9, 21:9) are limited by height, narrower ones (16:10, 4:3) by width,
+       * so the layout scales from 720p up to 4K without clipping.
+       */
+      :root {
+        --u: 1vw;
+
+        --bg-0: #06100d;
+        --bg-1: #0c231c;
+        --surface: rgba(255, 255, 255, 0.06);
+        --surface-strong: rgba(255, 255, 255, 0.1);
+        --line: rgba(255, 255, 255, 0.16);
+        --text: #f4f8f5;
+        --muted: #c4d6cd;
+        --gold: #f7c95c;
+        --mint: #6ee7b7;
+        --emerald: #10b981;
+        --emerald-deep: #0b7a58;
+        --active-a: #063a2a;
+        --active-b: #07452f;
+        --jummah-a: #12303a;
+        --jummah-b: #17404c;
+        --jummah-label: #f3d58a;
+        --warn: #fb923c;
+      }
+
+      @supports (width: min(1px, 2px)) {
+        :root { --u: min(1vw, 1.7778vh); }
+      }
+
       *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
       html, body {
         width: 100%; height: 100%;
         overflow: hidden;
         font-family: 'Inter', system-ui, sans-serif;
-        background: #eef1f5;
-        color: #1a1a2e;
+        background: var(--bg-0);
+        color: var(--text);
         -webkit-font-smoothing: antialiased;
+        cursor: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
 
       .arabic { font-family: 'Amiri', serif; }
@@ -49,546 +86,572 @@ function displayIqama(key: string): string {
       .screen {
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
         display: grid;
-        grid-template-rows: auto 1fr auto auto;
-        background: #eef1f5;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        background:
+          radial-gradient(120% 90% at 85% -10%, rgba(16, 185, 129, 0.18) 0%, transparent 55%),
+          radial-gradient(90% 80% at 0% 110%, rgba(47, 70, 184, 0.16) 0%, transparent 55%),
+          linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
         overflow: hidden;
       }
 
-      /* ── Top Bar ── */
+      /* ── Header ── */
       .top-bar {
-        background: linear-gradient(135deg, #0F5132 0%, #166534 50%, #0b4228 100%);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 1.2vh 2.5vw;
-        box-shadow: 0 4px 20px rgba(15, 81, 50, 0.3);
-        position: relative;
-        z-index: 2;
+        padding: calc(var(--u) * 0.9) calc(var(--u) * 2.4);
+        border-bottom: 1px solid rgba(247, 201, 92, 0.45);
+        background: linear-gradient(180deg, #0b1d17 0%, #08150f 100%);
       }
 
-      .top-bar::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: repeating-linear-gradient(
-          90deg,
-          transparent,
-          transparent 60px,
-          rgba(255,255,255,0.02) 60px,
-          rgba(255,255,255,0.02) 61px
-        );
-        pointer-events: none;
-      }
+      .brand { display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
 
-      .top-left {
-        display: flex;
-        align-items: center;
-        gap: 1vw;
-      }
-
-      .top-logo {
-        height: clamp(38px, 6vh, 64px);
-        width: auto;
-        border-radius: 8px;
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+      .brand-logo {
+        height: calc(var(--u) * 4.6);
+        width: calc(var(--u) * 4.6);
+        object-fit: contain;
+        border-radius: calc(var(--u) * 0.9);
+        background: var(--emerald-deep);
+        padding: calc(var(--u) * 0.3);
       }
 
       .mosque-name {
         font-family: 'Playfair Display', serif;
-        font-size: clamp(1rem, 2.2vw, 1.8rem);
+        font-size: calc(var(--u) * 2.6);
         font-weight: 700;
-        color: white;
-        letter-spacing: 0.03em;
-        text-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        letter-spacing: 0.02em;
       }
 
-      .top-right {
-        text-align: right;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.15em;
-      }
+      .date-block { text-align: right; line-height: 1.25; }
 
       .hijri-date {
-        font-family: 'Amiri', serif;
-        font-size: clamp(0.75rem, 1.5vw, 1.15rem);
+        font-size: calc(var(--u) * 2.2);
         font-weight: 700;
-        color: #fbbf24;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.15);
+        color: var(--gold);
       }
 
       .greg-date {
-        font-size: clamp(0.5rem, 0.95vw, 0.75rem);
-        color: rgba(255,255,255,0.65);
+        font-size: calc(var(--u) * 1.45);
+        color: var(--muted);
         font-weight: 500;
-        letter-spacing: 0.03em;
       }
 
-      /* ── Main: Logo | Clock+Prayers+Jummah | QR ── */
+      /* ── Main ── */
       .main-area {
         display: grid;
-        grid-template-columns: clamp(110px, 15vw, 200px) 1fr clamp(110px, 15vw, 200px);
-        gap: clamp(0.5rem, 1.2vw, 1.2rem);
-        padding: 1vh 2vw 8vh;
-        overflow: hidden;
-        align-items: center;
+        grid-template-columns: calc(var(--u) * 29) minmax(0, 1fr);
+        gap: calc(var(--u) * 2);
+        padding: calc(var(--u) * 1.4) calc(var(--u) * 2.4);
+        min-height: 0;
       }
 
-      /* ── Left: Logo ── */
-      .logo-side {
+      .side-col {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--u) * 1.1);
+        min-height: 0;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--u) * 1.4);
+      }
+
+      /* Clock + next iqamah (one hero card) */
+      .hero-card {
+        padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2) calc(var(--u) * 0.9);
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.4em;
-      }
-
-      .logo-wrap {
-        width: clamp(90px, 14vw, 180px);
-        height: clamp(90px, 14vw, 180px);
-        background: linear-gradient(135deg, #0F5132 0%, #0b4228 100%);
-        border-radius: 18px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 10px;
-        box-shadow: 0 3px 12px rgba(15, 81, 50, 0.2);
-      }
-
-      .logo-wrap img { width: 100%; height: 100%; object-fit: contain; }
-
-      .logo-org-name {
-        font-size: clamp(0.4rem, 0.6vw, 0.5rem);
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        font-weight: 600;
-        text-align: center;
-        max-width: 90%;
-        line-height: 1.3;
-      }
-
-      /* ── Center Column ── */
-      .center-col {
-        display: flex;
-        flex-direction: column;
-        gap: clamp(4px, 0.6vh, 8px);
-      }
-
-      /* ── Clock Card (square, centered) ── */
-      .clock-card {
-        align-self: center;
-        background: white;
-        border-radius: 16px;
-        padding: clamp(0.6rem, 1.2vh, 1.2rem) clamp(1rem, 2vw, 2rem);
-        box-shadow: 0 2px 10px rgba(0,0,0,0.06);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.25em;
-        width: fit-content;
-        margin: 0 auto;
-      }
-
-      .clock-time-row {
-        display: flex;
-        align-items: baseline;
+        gap: calc(var(--u) * 0.5);
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
       }
 
       .clock {
-        font-size: clamp(2.5rem, 7vh, 5rem);
-        font-weight: 900;
-        color: #0F5132;
+        font-size: calc(var(--u) * 6);
+        font-weight: 800;
         line-height: 1;
-        font-variant-numeric: tabular-nums;
         letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
 
       .clock-sec {
-        font-size: 0.28em;
-        font-weight: 500;
-        color: #9ca3af;
-        vertical-align: super;
-        margin-right: 0.05em;
+        font-size: 0.34em;
+        font-weight: 600;
+        color: var(--muted);
+        margin-left: 0.12em;
       }
 
       .clock-ampm {
-        font-size: 0.32em;
+        font-size: 0.34em;
         font-weight: 700;
-        color: #0F5132;
-        vertical-align: super;
-        margin-left: 0.1em;
+        color: var(--gold);
+        margin-left: 0.15em;
       }
 
-      .next-badge {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5em;
-        background: #0F5132;
-        color: white;
-        padding: 0.35em 1.2em;
-        border-radius: 8px;
-        font-size: clamp(0.7rem, 1.2vw, 1rem);
-        font-weight: 700;
+      .next-box {
         width: 100%;
+        padding-top: calc(var(--u) * 0.5);
+        border-top: 1px solid var(--line);
+        text-align: center;
       }
 
       .next-label {
-        font-weight: 500;
-        opacity: 0.7;
+        font-size: calc(var(--u) * 1.1);
+        font-weight: 700;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
-        font-size: 0.85em;
-        letter-spacing: 0.06em;
+        color: var(--mint);
       }
 
-      /* ── Prayer Table ── */
-      .prayer-header {
-        display: grid;
-        grid-template-columns: 1fr 2fr 1fr;
-        padding: 0.3em clamp(0.6rem, 1vw, 1.2rem);
-      }
-
-      .prayer-header span {
-        font-size: clamp(0.65rem, 1.2vw, 0.95rem);
+      .next-count {
+        margin: calc(var(--u) * 0.1) 0;
+        font-size: calc(var(--u) * 2.4);
         font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.14em;
-        color: #475569;
-      }
-
-      .prayer-header span:first-child { text-align: left; }
-      .prayer-header span:nth-child(2) { text-align: center; }
-      .prayer-header span:last-child { text-align: right; }
-
-      .prayer-row {
-        display: grid;
-        grid-template-columns: 1fr 2fr 1fr;
-        align-items: center;
-        background: white;
-        border-radius: 12px;
-        padding: clamp(0.6em, 1.4vh, 1.2em) clamp(0.6rem, 1.2vw, 1.5rem);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        border: 2px solid transparent;
-      }
-
-      .prayer-row.active-row {
-        background: linear-gradient(90deg, #0F5132 0%, #166534 100%);
-        border-color: #34d399;
-        box-shadow: 0 4px 20px rgba(15, 81, 50, 0.25);
-        transform: scale(1.02);
-      }
-
-      .starts-time {
-        font-size: clamp(0.85rem, 1.7vw, 1.3rem);
-        font-weight: 600;
-        color: #64748b;
-        text-align: left;
+        line-height: 1.1;
+        color: var(--gold);
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
 
-      .active-row .starts-time { color: rgba(255,255,255,0.75); }
+      .next-count small {
+        font-size: 0.4em;
+        font-weight: 700;
+        margin-left: 0.2em;
+        letter-spacing: 0.04em;
+      }
 
-      .prayer-name-cell {
-        text-align: center;
+      .next-head {
         display: flex;
-        align-items: center;
         justify-content: center;
-        gap: 0.5em;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0 0.8em;
       }
 
-      .prayer-english {
-        font-size: clamp(0.9rem, 1.8vw, 1.4rem);
-        font-weight: 800;
-        color: #1e293b;
-        letter-spacing: 0.05em;
-      }
-
-      .active-row .prayer-english { color: white; }
-
-      .prayer-arabic-text {
-        font-family: 'Amiri', serif;
-        font-size: clamp(1.1rem, 2.3vw, 1.8rem);
-        color: #0F5132;
-        font-weight: 700;
-        line-height: 1;
-      }
-
-      .active-row .prayer-arabic-text { color: rgba(255,255,255,0.7); }
-
-      .iqama-time-cell {
-        font-size: clamp(1rem, 2vw, 1.6rem);
-        font-weight: 900;
-        color: #0F5132;
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .active-row .iqama-time-cell { color: #fbbf24; }
-
-      /* ── Jummah Row ── */
-      .jummah-row {
-        display: grid;
-        grid-template-columns: 1fr auto auto;
-        align-items: center;
-        gap: 1em;
-        background: linear-gradient(90deg, #1e3a8a 0%, #1e40af 100%);
-        border-radius: 14px;
-        padding: clamp(0.6em, 1.3vh, 1.1em) clamp(0.8rem, 1.5vw, 1.8rem);
-        color: white;
-        box-shadow: 0 3px 12px rgba(30, 58, 138, 0.2);
-        margin-top: clamp(2px, 0.4vh, 6px);
-      }
-
-      .jummah-left {
-        display: flex;
-        align-items: center;
-        gap: 0.6em;
-      }
-
-      .jummah-arabic {
-        font-family: 'Amiri', serif;
-        font-size: clamp(1.2rem, 2.5vw, 2rem);
-        font-weight: 700;
-        color: #bfdbfe;
-        line-height: 1;
-      }
-
-      .jummah-name {
-        font-size: clamp(0.75rem, 1.4vw, 1.15rem);
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-      }
-
-      .jummah-label {
-        font-size: clamp(0.4rem, 0.6vw, 0.5rem);
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: #93c5fd;
+      .next-sub {
+        font-size: calc(var(--u) * 1.2);
         font-weight: 600;
+        color: var(--muted);
+        white-space: nowrap;
       }
 
-      .jummah-time {
-        font-size: clamp(1.3rem, 3vw, 2.4rem);
-        font-weight: 900;
-        font-variant-numeric: tabular-nums;
+      .next-sub strong { color: var(--text); letter-spacing: 0.06em; }
+
+      .next-progress {
+        height: calc(var(--u) * 0.45);
+        margin-top: calc(var(--u) * 0.6);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
       }
 
-      .jummah-extra {
-        font-size: clamp(0.5rem, 0.8vw, 0.65rem);
-        color: #93c5fd;
-        font-weight: 500;
+      .next-progress > i {
+        display: block;
+        height: 100%;
+        width: 0;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--mint), var(--gold));
+        transition: width 1s linear;
       }
 
-      /* ── Right: QR ── */
-      .qr-side {
+      .next-box.soon .next-label { color: #fed7aa; }
+      .next-box.soon .next-count { color: #ffffff; animation: pulse-text 1.6s ease-in-out infinite; }
+      .next-box.soon .next-progress > i { background: linear-gradient(90deg, #fdba74, #fb923c); }
+      .hero-card.soon-card {
+        background: linear-gradient(160deg, rgba(251, 146, 60, 0.32), rgba(251, 146, 60, 0.1));
+        border-color: rgba(251, 146, 60, 0.75);
+      }
+
+      @keyframes pulse-text {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.75; }
+      }
+
+      /* QR */
+      .qr-card {
+        flex: 1;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.3em;
+        justify-content: center;
+        gap: calc(var(--u) * 0.7);
+        padding: calc(var(--u) * 0.6);
       }
 
       .side-qr {
-        width: clamp(90px, 14vw, 180px);
-        height: clamp(90px, 14vw, 180px);
-        background: white;
-        border: 2px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 5px;
         position: relative;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        width: calc(var(--u) * 17);
+        height: calc(var(--u) * 17);
+        background: #fff;
+        border-radius: calc(var(--u) * 1.2);
+        padding: 0;
+        overflow: hidden;
       }
 
       .side-qr img { width: 100%; height: 100%; display: block; }
 
+      /* Landscape emblem only; the small wordmark banner is unreadable at this size */
       .qr-logo-overlay {
         position: absolute;
         top: 50%; left: 50%;
         transform: translate(-50%, -50%);
-        width: 26%; height: 26%;
-        background: white;
-        border-radius: 5px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 2px;
+        width: 31%; height: 22%;
+        background: #fff;
+        border-radius: calc(var(--u) * 0.6);
+        padding: 3px;
       }
 
       .qr-logo-inner {
         width: 100%; height: 100%;
-        background: #0F5132;
-        border-radius: 3px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 2px;
+        background-color: #0b4d38;
+        background-image: url('/images/pwic-logo-square.png');
+        background-repeat: no-repeat;
+        background-size: 106.4% auto;
+        background-position: 66.7% 29.4%;
+        border-radius: calc(var(--u) * 0.4);
       }
 
-      .qr-logo-inner img { width: 100%; height: 100%; object-fit: contain; }
+      .qr-caption {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        gap: 0 0.7em;
+        font-size: calc(var(--u) * 1.2);
+        white-space: nowrap;
+      }
 
       .qr-scan-label {
-        font-size: clamp(0.45rem, 0.7vw, 0.6rem);
-        color: #0F5132;
-        font-weight: 700;
+        color: var(--gold);
+        font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.1em;
       }
 
       .qr-url {
-        font-size: clamp(0.4rem, 0.6vw, 0.52rem);
-        color: #9ca3af;
-        font-weight: 500;
-        margin-top: -0.15em;
+        color: var(--text);
+        font-weight: 600;
       }
 
-      /* ── Bottom Info Bar ── */
+      /* ── Prayer table ── */
+      .table-col {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--u) * 0.7);
+        min-height: 0;
+      }
+
+      .prayer-header,
+      .prayer-row,
+      .jummah-row {
+        display: grid;
+        grid-template-columns: 1fr 1.7fr 1fr;
+        align-items: center;
+        padding: 0 calc(var(--u) * 2);
+      }
+
+      .prayer-header { padding-top: calc(var(--u) * 0.1); }
+
+      .prayer-header span {
+        font-size: calc(var(--u) * 1.4);
+        font-weight: 800;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .prayer-header span:nth-child(2) { text-align: center; }
+      .prayer-header span:last-child { text-align: right; }
+
+      .prayer-row,
+      .jummah-row {
+        flex: 1;
+        min-height: 0;
+        border-radius: calc(var(--u) * 1.3);
+        border: 2px solid transparent;
+      }
+
+      .prayer-row {
+        background: var(--surface);
+        border-color: var(--line);
+        transition: background 0.4s, border-color 0.4s, opacity 0.4s;
+      }
+
+      .prayer-row.past { opacity: 0.75; }
+
+      .starts-time {
+        font-size: calc(var(--u) * 2.1);
+        font-weight: 600;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .prayer-name-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: calc(var(--u) * 0.9);
+      }
+
+      .prayer-english {
+        font-size: calc(var(--u) * 2.4);
+        font-weight: 800;
+        letter-spacing: 0.06em;
+      }
+
+      .prayer-arabic-text {
+        font-size: calc(var(--u) * 2.9);
+        font-weight: 700;
+        line-height: 1;
+        color: var(--mint);
+      }
+
+      .iqama-time-cell {
+        text-align: right;
+        font-size: calc(var(--u) * 2.7);
+        font-weight: 800;
+        color: var(--mint);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .prayer-row.active-row {
+        background: linear-gradient(90deg, var(--active-a) 0%, var(--active-b) 100%);
+        border-color: #6ee7b7;
+        box-shadow: 0 0 calc(var(--u) * 2.2) rgba(110, 231, 183, 0.45);
+        opacity: 1;
+      }
+
+      .active-row .starts-time { color: #ffffff; }
+      .active-row .prayer-arabic-text { color: #ffffff; }
+      .active-row .iqama-time-cell { color: #ffe08a; }
+      .active-row .prayer-english { color: #ffffff; }
+
+      /* Jumu'ah */
+      .jummah-row {
+        background: linear-gradient(90deg, var(--jummah-a) 0%, var(--jummah-b) 100%);
+        border-color: rgba(247, 201, 92, 0.4);
+      }
+
+      .jummah-label {
+        font-size: calc(var(--u) * 1.5);
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--jummah-label);
+      }
+
+      .jummah-name-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: calc(var(--u) * 0.9);
+      }
+
+      .jummah-name {
+        font-size: calc(var(--u) * 2.4);
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .jummah-arabic {
+        font-size: calc(var(--u) * 2.9);
+        font-weight: 700;
+        line-height: 1;
+        color: var(--jummah-label);
+      }
+
+      .jummah-time {
+        text-align: right;
+        font-size: calc(var(--u) * 2.7);
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .jummah-extra {
+        font-size: calc(var(--u) * 1.2);
+        font-weight: 600;
+        color: var(--jummah-label);
+      }
+
+      /* ── Info bar ── */
       .info-bar {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: clamp(1rem, 3vw, 3rem);
-        padding: clamp(0.4rem, 0.8vh, 0.8rem) 2vw;
-        background: white;
-        border-top: 1px solid #e2e8f0;
+        gap: calc(var(--u) * 3.5);
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 2);
       }
 
-      .info-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5em;
+      /* Info bar + message bar share one surface */
+      .footer-bar {
+        background: #0a1914;
+        border-top: 1px solid rgba(247, 201, 92, 0.45);
       }
+
+      .info-item { display: flex; align-items: center; gap: calc(var(--u) * 0.9); }
 
       .info-icon {
-        width: clamp(28px, 3.5vh, 44px);
-        height: clamp(28px, 3.5vh, 44px);
-        border-radius: 10px;
+        width: calc(var(--u) * 3.6);
+        height: calc(var(--u) * 3.6);
+        border-radius: calc(var(--u) * 1);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
       }
 
-      .info-icon svg {
-        width: 55%;
-        height: 55%;
-      }
-
-      .info-icon--sunrise {
-        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-      }
-
-      .info-icon--duha {
-        background: linear-gradient(135deg, #fef9c3 0%, #fde047 100%);
-      }
-
-      .info-icon--sunset {
-        background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
-      }
-
-      .info-icon--weather {
-        background: linear-gradient(135deg, #dbeafe 0%, #93c5fd 100%);
-      }
+      .info-icon svg { width: 58%; height: 58%; }
+      .info-icon--sunrise { background: rgba(251, 191, 36, 0.18); }
+      .info-icon--duha { background: rgba(253, 224, 71, 0.18); }
+      .info-icon--sunset { background: rgba(251, 146, 60, 0.2); }
+      .info-icon--weather { background: rgba(96, 165, 250, 0.2); }
+      [hidden] { display: none !important; }
 
       .info-label {
-        font-size: clamp(0.45rem, 0.7vw, 0.6rem);
+        font-size: calc(var(--u) * 1.3);
         text-transform: uppercase;
-        letter-spacing: 0.1em;
-        font-weight: 600;
-        color: #94a3b8;
+        letter-spacing: 0.12em;
+        font-weight: 700;
+        color: var(--muted);
         line-height: 1.2;
       }
 
       .info-value {
-        font-size: clamp(0.85rem, 1.6vw, 1.3rem);
+        font-size: calc(var(--u) * 2);
         font-weight: 800;
-        color: #1e293b;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
       }
 
-      .info-divider {
-        width: 1px;
-        height: clamp(24px, 3vh, 36px);
-        background: #e2e8f0;
+      .info-divider { width: 1px; height: calc(var(--u) * 3); background: var(--line); }
+
+      /* ── Rotating message bar ── */
+      .msg-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: calc(var(--u) * 1.2);
+        min-height: calc(var(--u) * 3);
+        padding: calc(var(--u) * 0.5) calc(var(--u) * 2.4);
+        border-top: 1px solid var(--line);
+        background: rgba(0, 0, 0, 0.22);
       }
 
-      /* ── Ticker ── */
-      .ticker {
-        background: #0F5132;
-        color: white;
-        padding: 0.4em 0;
-        overflow: hidden;
-      }
-
-      .ticker-track {
-        display: inline-flex;
-        white-space: nowrap;
-        animation: scroll-ticker 40s linear infinite;
-        will-change: transform;
-      }
-
-      .ticker-text {
-        font-size: clamp(0.5rem, 0.9vw, 0.75rem);
-        font-weight: 500;
-        letter-spacing: 0.02em;
+      .msg-tag {
         flex-shrink: 0;
+        padding: 0.2em 0.8em;
+        border-radius: 999px;
+        background: var(--gold);
+        color: #1c1400;
+        font-size: calc(var(--u) * 0.95);
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
       }
 
-      .ticker-sep {
-        display: inline-block;
-        margin: 0 2em;
-        color: rgba(255,255,255,0.3);
+      .msg-text {
+        min-width: 0;
+        font-size: calc(var(--u) * 1.3);
+        font-weight: 600;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: opacity 0.6s ease;
       }
 
-      @keyframes scroll-ticker {
-        0% { transform: translateX(0); }
-        100% { transform: translateX(-50%); }
+      .msg-text.long { font-size: calc(var(--u) * 1.1); }
+      .msg-bar.fading .msg-text, .msg-bar.fading .msg-tag { opacity: 0; }
+      .msg-tag { transition: opacity 0.6s ease; }
+
+      /* ── Status pills (offline / keep-awake hint) ── */
+      .pill {
+        padding: 0.45em 1em;
+        border-radius: 999px;
+        font-size: calc(var(--u) * 1.15);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-align: center;
+      }
+
+      #v-offline {
+        background: rgba(251, 146, 60, 0.95);
+        color: #1c0d00;
+      }
+
+      /* ── Portrait / very narrow screens: stack side column above the table ── */
+      @media (max-aspect-ratio: 1/1) {
+        .main-area { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+        .side-col { flex-direction: row; }
+        .hero-card { flex: 2; }
+        .qr-card { flex: 1; }
+        .mosque-name { font-size: calc(var(--u) * 1.8); }
+        .hijri-date { font-size: calc(var(--u) * 1.8); }
+        .greg-date { font-size: calc(var(--u) * 1.2); }
+        .date-block { white-space: nowrap; }
+        .brand { min-width: 0; }
+        .info-bar { gap: calc(var(--u) * 1.6); padding-left: calc(var(--u) * 1); padding-right: calc(var(--u) * 1); }
+        .info-value { font-size: calc(var(--u) * 1.6); white-space: nowrap; }
+        .info-icon { width: calc(var(--u) * 3); height: calc(var(--u) * 3); }
+        :root { --u: 1.6vw; }
       }
     </style>
   </head>
   <body>
     <div class="screen">
-      <!-- Top Bar -->
-      <div class="top-bar">
-        <div class="top-left">
-          <img class="top-logo" src="/images/pwic-logo-square.png" alt="PWIC" />
+      <!-- Header -->
+      <header class="top-bar">
+        <div class="brand">
+          <img class="brand-logo" src="/images/pwic-logo-square.png" alt="PWIC" />
           <span class="mosque-name">Prince William Islamic Center</span>
         </div>
-        <div class="top-right">
-          <div class="hijri-date arabic" id="v-hijri">Loading...</div>
-          <div class="greg-date" id="v-greg">Loading...</div>
+        <div class="pill" id="v-offline" hidden>Offline &mdash; reconnecting&hellip;</div>
+        <div class="date-block">
+          <div class="hijri-date" id="v-hijri">&nbsp;</div>
+          <div class="greg-date" id="v-greg">&nbsp;</div>
         </div>
-      </div>
+      </header>
 
-      <!-- Logo | Center (Clock + Prayers + Jummah) | QR -->
-      <div class="main-area">
-        <!-- Left: Logo -->
-        <div class="logo-side">
-          <div class="logo-wrap">
-            <img src="/images/pwic-logo-square.png" alt="PWIC" />
+      <!-- Clock + QR | Prayer table -->
+      <main class="main-area">
+        <aside class="side-col">
+          <div class="card hero-card" id="v-hero">
+            <div class="clock">
+              <span id="v-time">--:--</span><span class="clock-sec" id="v-sec">00</span><span class="clock-ampm" id="v-ampm">--</span>
+            </div>
+            <div class="next-box" id="v-next-box">
+              <div class="next-head">
+                <span class="next-label">Next Iqamah</span>
+                <span class="next-sub"><strong id="v-next-name">--</strong> &middot; <span id="v-next-time">--</span></span>
+              </div>
+              <div class="next-count" id="v-countdown">--</div>
+              <div class="next-progress"><i id="v-progress"></i></div>
+            </div>
           </div>
-          <div class="logo-org-name">Prince William Islamic Center</div>
-        </div>
 
-        <!-- Center: Clock Card + Prayers + Jummah -->
-        <div class="center-col">
-          <!-- Clock -->
-          <div class="clock-card">
-            <div class="clock-time-row">
-              <div class="clock">
-                <span id="v-time">--:--</span><span class="clock-sec" id="v-sec">00</span><span class="clock-ampm" id="v-ampm">--</span>
+          <div class="card qr-card">
+            <div class="side-qr">
+              <img src="/images/qr-give.svg" alt="Scan to donate" />
+              <div class="qr-logo-overlay">
+                <div class="qr-logo-inner" role="img" aria-label="PWIC"></div>
               </div>
             </div>
-            <span class="next-badge">
-              <span class="next-label">Next Iqamah</span>
-              <span id="v-countdown">--</span>
-            </span>
+            <div class="qr-caption">
+              <span class="qr-scan-label">Scan to Donate</span>
+              <span class="qr-url">pwicva.org/give</span>
+            </div>
           </div>
+        </aside>
 
-          <!-- Prayer Table -->
+        <section class="table-col">
           <div class="prayer-header">
             <span>Starts</span>
             <span>Prayer</span>
@@ -605,42 +668,28 @@ function displayIqama(key: string): string {
             </div>
           ))}
 
-          <!-- Jummah -->
           <div class="jummah-row">
-            <div class="jummah-left">
+            <div class="jummah-label">Every Friday</div>
+            <div class="jummah-name-cell">
+              <span class="jummah-name">Jumu'ah</span>
               <span class="jummah-arabic arabic">الجمعة</span>
-              <div>
-                <div class="jummah-name">Jumu'ah</div>
-                <div class="jummah-label">Every Friday</div>
-              </div>
             </div>
-            <div class="jummah-time">{jummahTimes[0]}</div>
-            {jummahTimes.length > 1 && (
-              <div class="jummah-extra">2nd: {jummahTimes[1]}</div>
-            )}
-          </div>
-        </div>
-
-        <!-- Right: QR -->
-        <div class="qr-side">
-          <div class="side-qr">
-            <img src="/images/qr-give.svg" alt="Scan to donate" />
-            <div class="qr-logo-overlay">
-              <div class="qr-logo-inner">
-                <img src="/images/pwic-logo-square.png" alt="PWIC" />
-              </div>
+            <div class="jummah-time">
+              <span id="v-jummah">{jummahTimes[0]}</span>
+              {jummahTimes.length > 1 && (
+                <div class="jummah-extra">2nd: {jummahTimes[1]}</div>
+              )}
             </div>
           </div>
-          <span class="qr-scan-label">Scan to Donate</span>
-          <span class="qr-url">pwicva.org/give</span>
-        </div>
-      </div>
+        </section>
+      </main>
 
-      <!-- Bottom Info Bar: Sunrise · Sunset · Weather -->
+      <footer class="footer-bar">
+      <!-- Sunrise · Duha · Sunset · Weather -->
       <div class="info-bar">
         <div class="info-item">
           <div class="info-icon info-icon--sunrise">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M17 18a5 5 0 0 0-10 0"/>
               <line x1="12" y1="9" x2="12" y2="2"/>
               <line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/>
@@ -661,7 +710,7 @@ function displayIqama(key: string): string {
 
         <div class="info-item">
           <div class="info-icon info-icon--duha">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ca8a04" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="4"/>
               <line x1="12" y1="2" x2="12" y2="5"/>
               <line x1="12" y1="19" x2="12" y2="22"/>
@@ -683,7 +732,7 @@ function displayIqama(key: string): string {
 
         <div class="info-item">
           <div class="info-icon info-icon--sunset">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M17 18a5 5 0 0 0-10 0"/>
               <line x1="12" y1="2" x2="12" y2="9"/>
               <line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/>
@@ -704,8 +753,19 @@ function displayIqama(key: string): string {
 
         <div class="info-item">
           <div class="info-icon info-icon--weather">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="v-wx-cloud" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+            </svg>
+            <svg id="v-wx-sun" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+              <circle cx="12" cy="12" r="4"/>
+              <line x1="12" y1="2" x2="12" y2="5"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+              <line x1="2" y1="12" x2="5" y2="12"/>
+              <line x1="19" y1="12" x2="22" y2="12"/>
+              <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/>
+              <line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/>
+              <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/>
+              <line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/>
             </svg>
           </div>
           <div>
@@ -715,27 +775,11 @@ function displayIqama(key: string): string {
         </div>
       </div>
 
-      <!-- Ticker -->
-      <div class="ticker">
-        <div class="ticker-track">
-          <span class="ticker-text">
-            Please donate to PWIC by scanning the QR code.
-            <span class="ticker-sep">||</span>
-            Visit pwicva.org/give to support your masjid.
-            <span class="ticker-sep">||</span>
-            Iqamah times are set by the masjid. Athan times calculated using ISNA method.
-            <span class="ticker-sep">||</span>
-          </span>
-          <span class="ticker-text">
-            Please donate to PWIC by scanning the QR code.
-            <span class="ticker-sep">||</span>
-            Visit pwicva.org/give to support your masjid.
-            <span class="ticker-sep">||</span>
-            Iqamah times are set by the masjid. Athan times calculated using ISNA method.
-            <span class="ticker-sep">||</span>
-          </span>
-        </div>
+      <div class="msg-bar" id="v-msg-bar">
+        <span class="msg-tag" id="v-msg-tag" hidden>Announcement</span>
+        <span class="msg-text" id="v-msg-text">&nbsp;</span>
       </div>
+      </footer>
     </div>
 
     <div id="v-config" data-config={JSON.stringify(iqamaConfig)} hidden></div>
@@ -743,6 +787,8 @@ function displayIqama(key: string): string {
     <script>
       import { createEngine } from '../lib/prayer-engine';
       import { fetchIqamaFromSheet, applyOverrides } from '../lib/iqama-remote';
+      import { startKeepAwake } from '../lib/keep-awake';
+      import { watchConnection, safeReload } from '../lib/connection';
 
       const el = document.getElementById('v-config')!;
       const config = JSON.parse(el.getAttribute('data-config')!);
@@ -754,14 +800,19 @@ function displayIqama(key: string): string {
           const iEl = document.getElementById('v-iqama-' + key);
           if (!iEl) continue;
           const val = config.iqama[key];
-          if (val && !val.startsWith('+')) {
-            iEl.textContent = val;
+          if (val && !/^(same|adhan|\+.*|\d{1,3})$/i.test(val.trim())) {
+            iEl.textContent = val.replace(/^0(\d:)/, '$1');
           }
         }
-        const jummahEl = document.querySelector('.jummah-time');
+        const jummahEl = document.getElementById('v-jummah');
         if (jummahEl && config.jummah?.khutbah?.[0]) {
           jummahEl.textContent = config.jummah.khutbah[0];
         }
+      }
+
+      function setText(id: string, text: string) {
+        const node = document.getElementById(id);
+        if (node && node.textContent !== text) node.textContent = text;
       }
 
       function update() {
@@ -771,59 +822,75 @@ function displayIqama(key: string): string {
         const clock = engine.getClock(now);
         const sun = engine.getSunTimes(now);
 
-        const timeEl = document.getElementById('v-time');
-        const secEl = document.getElementById('v-sec');
-        const ampmEl = document.getElementById('v-ampm');
-        if (timeEl) timeEl.textContent = clock.timeOnly;
-        if (secEl) secEl.textContent = clock.seconds;
-        if (ampmEl) ampmEl.textContent = clock.ampm;
+        setText('v-time', clock.timeOnly);
+        setText('v-sec', clock.seconds);
+        setText('v-ampm', clock.ampm);
+        setText('v-hijri', engine.getHijriDate(now));
+        setText('v-greg', engine.getGregorianDate(now));
 
-        const hijriEl = document.getElementById('v-hijri');
-        if (hijriEl) hijriEl.textContent = engine.getHijriDate(now);
-        const gregEl = document.getElementById('v-greg');
-        if (gregEl) gregEl.textContent = engine.getGregorianDate(now);
-
-        const cdEl = document.getElementById('v-countdown');
-        if (cdEl) {
-          const cd = engine.formatCountdown(next.iqama, now);
-          cdEl.textContent = cd || 'now';
+        // After today's last iqamah the next one is tomorrow's Fajr
+        let target = next.iqama.getTime();
+        let targetLabel = engine.fmt(next.iqama);
+        let rolledOver = false;
+        if (target <= now.getTime()) {
+          rolledOver = true;
+          const tomorrow = engine.getTimes(new Date(now.getTime() + 24 * 3600000))[0];
+          target = tomorrow.iqama.getTime();
+          while (target <= now.getTime()) target += 24 * 3600000;
+          targetLabel = engine.fmt(new Date(target));
         }
+        const msLeft = target - now.getTime();
+        const totalSec = Math.max(0, Math.floor(msLeft / 1000));
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const cdNode = document.getElementById('v-countdown');
+        const cdHtml = hrs > 0
+          ? `${hrs}<small>h</small> ${String(mins).padStart(2, '0')}<small>m</small>`
+          : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        if (cdNode && cdNode.dataset.v !== cdHtml) { cdNode.dataset.v = cdHtml; cdNode.innerHTML = cdHtml; }
+        setText('v-next-name', next.name.toUpperCase());
+        setText('v-next-time', targetLabel);
+        const soon = msLeft > 0 && msLeft <= 10 * 60000;
+        document.getElementById('v-next-box')?.classList.toggle('soon', soon);
+        document.getElementById('v-hero')?.classList.toggle('soon-card', soon);
 
-        const srEl = document.getElementById('v-sunrise');
-        const ssEl = document.getElementById('v-sunset');
-        const duhaEl = document.getElementById('v-duha');
-        if (srEl) srEl.textContent = engine.fmt(sun.sunrise);
-        if (ssEl) ssEl.textContent = engine.fmt(sun.sunset);
-        if (duhaEl) duhaEl.textContent = engine.fmt(sun.duha);
+        setText('v-sunrise', engine.fmt(sun.sunrise));
+        setText('v-sunset', engine.fmt(sun.sunset));
+        setText('v-duha', engine.fmt(sun.duha));
 
-        for (const p of times) {
-          const aEl = document.getElementById('v-adhan-' + p.key);
-          if (aEl) aEl.textContent = engine.fmt(p.adhan);
-
-          if (p.isRelative) {
-            const iEl = document.getElementById('v-iqama-' + p.key);
-            if (iEl) iEl.textContent = engine.fmt(p.iqama);
-          }
+        const nextIndex = times.findIndex((p) => p.key === next.key);
+        const prevIqama = rolledOver
+          ? times[times.length - 1].iqama.getTime()
+          : nextIndex > 0 ? times[nextIndex - 1].iqama.getTime() : target - 8 * 3600000;
+        const span = target - prevIqama;
+        const pct = span > 0 ? Math.min(100, Math.max(0, ((now.getTime() - prevIqama) / span) * 100)) : 0;
+        const bar = document.getElementById('v-progress');
+        if (bar) bar.style.width = pct.toFixed(1) + '%';
+        times.forEach((p, i) => {
+          setText('v-adhan-' + p.key, engine.fmt(p.adhan));
+          if (p.isRelative) setText('v-iqama-' + p.key, engine.fmt(p.iqama));
 
           const row = document.getElementById('row-' + p.key);
-          if (!row) continue;
-          if (p.key === next.key) {
-            row.classList.add('active-row');
-          } else {
-            row.classList.remove('active-row');
-          }
-        }
+          if (!row) return;
+          row.classList.toggle('active-row', p.key === next.key);
+          row.classList.toggle('past', i < nextIndex);
+        });
       }
 
-      const WMO: Record<number, [string, string]> = {
-        0: ['☀️', 'Clear'], 1: ['🌤️', 'Mostly Clear'], 2: ['⛅', 'Partly Cloudy'], 3: ['☁️', 'Overcast'],
-        45: ['🌫️', 'Foggy'], 48: ['🌫️', 'Icy Fog'],
-        51: ['🌦️', 'Light Drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌦️', 'Heavy Drizzle'],
-        61: ['🌧️', 'Light Rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy Rain'],
-        71: ['🌨️', 'Light Snow'], 73: ['🌨️', 'Snow'], 75: ['🌨️', 'Heavy Snow'],
-        80: ['🌧️', 'Showers'], 81: ['🌧️', 'Mod. Showers'], 82: ['🌧️', 'Heavy Showers'],
-        85: ['🌨️', 'Snow Showers'], 86: ['🌨️', 'Heavy Snow'],
-        95: ['⛈️', 'Thunderstorm'], 96: ['⛈️', 'T-Storm + Hail'], 99: ['⛈️', 'Severe T-Storm'],
+      function safeUpdate() {
+        try { update(); } catch (err) { console.error(err); }
+      }
+
+      const WMO: Record<number, string> = {
+        0: 'Clear', 1: 'Mostly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
+        45: 'Foggy', 48: 'Icy Fog',
+        51: 'Light Drizzle', 53: 'Drizzle', 55: 'Heavy Drizzle',
+        61: 'Light Rain', 63: 'Rain', 65: 'Heavy Rain',
+        71: 'Light Snow', 73: 'Snow', 75: 'Heavy Snow',
+        80: 'Showers', 81: 'Mod. Showers', 82: 'Heavy Showers',
+        85: 'Snow Showers', 86: 'Heavy Snow',
+        95: 'Thunderstorm', 96: 'T-Storm + Hail', 99: 'Severe T-Storm',
       };
 
       async function fetchWeather() {
@@ -831,42 +898,106 @@ function displayIqama(key: string): string {
           const lat = config.location.latitude;
           const lon = config.location.longitude;
           const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(config.location.timezone)}`;
-          const res = await fetch(url);
+          const res = await fetch(url, { cache: 'no-store' });
           const data = await res.json();
           const temp = Math.round(data.current.temperature_2m);
           const code = data.current.weather_code;
-          const [_icon, desc] = WMO[code] || ['🌡️', 'N/A'];
           const tempEl = document.getElementById('v-weather-temp');
-          const descEl = document.getElementById('v-weather-desc');
           if (tempEl) tempEl.innerHTML = `${temp}&deg;F`;
-          if (descEl) descEl.textContent = desc;
+          setText('v-weather-desc', WMO[code] || 'N/A');
+          const clear = code === 0 || code === 1;
+          document.getElementById('v-wx-sun')!.hidden = !clear;
+          document.getElementById('v-wx-cloud')!.hidden = clear;
         } catch {
-          const descEl = document.getElementById('v-weather-desc');
-          if (descEl) descEl.textContent = 'Unavailable';
+          setText('v-weather-desc', 'Unavailable');
         }
       }
 
       async function fetchSheet() {
         if (!config.googleSheetCsvUrl) return;
-        const overrides = await fetchIqamaFromSheet(config.googleSheetCsvUrl);
-        if (overrides) {
-          engine = applyOverrides(config, overrides, createEngine);
-          updateIqamaDom();
-        }
+        try {
+          const overrides = await fetchIqamaFromSheet(config.googleSheetCsvUrl);
+          if (overrides) {
+            engine = applyOverrides(config, overrides, createEngine);
+            updateIqamaDom();
+            setAnnouncements(overrides.messages || []);
+          }
+        } catch { /* keep the last known times */ }
       }
 
-      update();
-      setInterval(update, 1000);
+      // ── Rotating message bar ──
+      const DEFAULT_MESSAGES = [
+        'Iqamah times are set by the masjid. Athan times are calculated using the ISNA method.',
+        'Jazakum Allahu khayran for supporting your masjid \u2014 pwicva.org/give',
+      ];
+      let announcements: string[] = [];
+      let msgIndex = -1;
+      const msgBar = document.getElementById('v-msg-bar')!;
+      const msgText = document.getElementById('v-msg-text')!;
+      const msgTag = document.getElementById('v-msg-tag')!;
+
+      function setAnnouncements(list: string[]) {
+        if (JSON.stringify(list) === JSON.stringify(announcements)) return;
+        announcements = list;
+        msgIndex = -1;
+        showNextMessage();
+      }
+
+      function showNextMessage() {
+        const queue = [
+          ...announcements.map((text) => ({ text, announcement: true })),
+          ...DEFAULT_MESSAGES.map((text) => ({ text, announcement: false })),
+        ];
+        msgIndex = (msgIndex + 1) % queue.length;
+        const item = queue[msgIndex];
+        msgText.textContent = item.text;
+        msgTag.hidden = !item.announcement;
+        msgText.classList.remove('long');
+        if (msgText.scrollWidth > msgText.clientWidth) msgText.classList.add('long');
+      }
+
+      function rotateMessages() {
+        msgBar.classList.add('fading');
+        setTimeout(() => {
+          showNextMessage();
+          msgBar.classList.remove('fading');
+        }, 650);
+      }
+
+      showNextMessage();
+      setInterval(rotateMessages, 12_000);
+
+      function refreshData() {
+        fetchWeather();
+        fetchSheet();
+      }
+
+      safeUpdate();
+      setInterval(safeUpdate, 1000);
       fetchWeather();
-      setInterval(fetchWeather, 600000);
+      setInterval(fetchWeather, 10 * 60 * 1000);
       fetchSheet();
       setInterval(fetchSheet, 5 * 60 * 1000);
 
+      // Keep the TV from sleeping (wake lock + muted video + silent audio + fullscreen)
+      startKeepAwake();
+
+      // Reconnect handling
+      const offlineEl = document.getElementById('v-offline')!;
+      watchConnection({
+        onChange: (online) => { offlineEl.hidden = online; },
+        onRecover: (offlineMs) => {
+          if (offlineMs > 15 * 60 * 1000) safeReload();
+          else refreshData();
+        },
+      });
+
+      // Reload just after midnight to pick up new deployments (only when online)
       const now = new Date();
       const tmrw = new Date(now);
       tmrw.setDate(tmrw.getDate() + 1);
       tmrw.setHours(0, 0, 5, 0);
-      setTimeout(() => location.reload(), tmrw.getTime() - now.getTime());
+      setTimeout(() => safeReload(), tmrw.getTime() - now.getTime());
     </script>
   </body>
 </html>
