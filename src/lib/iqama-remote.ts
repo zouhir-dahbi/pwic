@@ -9,13 +9,16 @@
  *   Maghrib   | same
  *   Isha      | 8:00 PM
  *   Jummah    | 1:00 PM
+ *   Message   | Any announcement text   (optional, add as many rows as needed;
+ *                                        the label may be Message, Message2, Announcement...)
  *
  * Returns the updated iqama + jummah config, or null on failure.
  */
 
-interface IqamaOverride {
+export interface IqamaOverride {
   iqama: Record<string, string>;
   jummah: string[];
+  messages?: string[];
 }
 
 const CACHE_KEY = 'pwic_iqama_cache';
@@ -72,6 +75,25 @@ function parseCsvValue(raw: string): string {
   return raw.replace(/^"(.*)"$/, '$1').trim();
 }
 
+/** Splits one CSV line, honoring quoted fields with commas and "" escapes. */
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((c) => c.trim());
+}
+
 export async function fetchIqamaFromSheet(csvUrl: string): Promise<IqamaOverride | null> {
   const cached = getCache();
   if (cached) return cached.data;
@@ -84,6 +106,7 @@ export async function fetchIqamaFromSheet(csvUrl: string): Promise<IqamaOverride
     const rows = csv.trim().split('\n').slice(1); // skip header
     const iqama: Record<string, string> = {};
     const jummah: string[] = [];
+    const messages: string[] = [];
 
     for (const row of rows) {
       const cols = row.split(',');
@@ -94,7 +117,10 @@ export async function fetchIqamaFromSheet(csvUrl: string): Promise<IqamaOverride
 
       const key = rawKey.trim().toLowerCase();
 
-      if (key === 'jummah' || key === 'jummah1' || key === 'jumuah') {
+      if (/^(message|announcement)\d*$/.test(key)) {
+        const text = parseCsvLine(row)[1];
+        if (text) messages.push(text);
+      } else if (key === 'jummah' || key === 'jummah1' || key === 'jumuah') {
         jummah[0] = normalizeTime(val, 'jummah');
       } else if (key === 'jummah2' || key === 'jumuah2') {
         jummah[1] = normalizeTime(val, 'jummah');
@@ -111,6 +137,7 @@ export async function fetchIqamaFromSheet(csvUrl: string): Promise<IqamaOverride
     const result: IqamaOverride = {
       iqama,
       jummah: jummah.filter(Boolean),
+      messages,
     };
     setCache(result);
     return result;

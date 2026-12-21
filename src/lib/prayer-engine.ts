@@ -92,13 +92,49 @@ export function createEngine(config: PrayerConfig) {
     return hrs > 0 ? `in ${hrs}h ${rem}m` : `in ${mins}m`;
   }
 
+  // Some TV browsers (e.g. Fire TV Silk) lack Islamic month names and print
+  // "July 11, 1448 BC", so format from numeric parts and name the month ourselves.
+  const HIJRI_MONTHS = [
+    'Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Thani", 'Jumada al-Awwal', 'Jumada al-Thani',
+    'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qi'dah", 'Dhu al-Hijjah'
+  ];
+
+  function civilHijri(now: Date): { day: number; month: number; year: number } {
+    const [y, m, d] = new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric', month: 'numeric', day: 'numeric', timeZone: tz
+    }).format(now).split('-').map(Number);
+    const jd = Math.floor((1461 * (y + 4800 + Math.floor((m - 14) / 12))) / 4)
+      + Math.floor((367 * (m - 2 - 12 * Math.floor((m - 14) / 12))) / 12)
+      - Math.floor((3 * Math.floor((y + 4900 + Math.floor((m - 14) / 12)) / 100)) / 4) + d - 32075;
+    const l = jd - 1948440 + 10632;
+    const n = Math.floor((l - 1) / 10631);
+    const l2 = l - 10631 * n + 354;
+    const j = Math.floor((10985 - l2) / 5316) * Math.floor((50 * l2) / 17719)
+      + Math.floor(l2 / 5670) * Math.floor((43 * l2) / 15238);
+    const l3 = l2 - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50)
+      - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+    const month = Math.floor((24 * l3) / 709);
+    return { day: l3 - Math.floor((709 * month) / 24), month, year: 30 * n + j - 30 };
+  }
+
   function getHijriDate(now: Date = new Date()): string {
+    let day = 0, month = 0, year = 0;
     try {
-      return new Intl.DateTimeFormat('en-US', {
-        calendar: 'islamic-umalqura',
-        day: 'numeric', month: 'long', year: 'numeric', timeZone: tz
-      }).format(now);
-    } catch { return ''; }
+      const fmtr = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn', {
+        day: 'numeric', month: 'numeric', year: 'numeric', timeZone: tz
+      });
+      if (fmtr.resolvedOptions().calendar === 'islamic-umalqura') {
+        for (const p of fmtr.formatToParts(now)) {
+          if (p.type === 'day') day = parseInt(p.value, 10);
+          if (p.type === 'month') month = parseInt(p.value, 10);
+          if (p.type === 'year') year = parseInt(p.value, 10);
+        }
+      }
+    } catch { /* fall back below */ }
+    if (!(month >= 1 && month <= 12 && day >= 1 && year > 1300 && year < 1700)) {
+      try { ({ day, month, year } = civilHijri(now)); } catch { return ''; }
+    }
+    return `${HIJRI_MONTHS[month - 1]} ${day}, ${year} AH`;
   }
 
   function getGregorianDate(now: Date = new Date()): string {
