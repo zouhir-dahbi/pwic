@@ -10,6 +10,9 @@ const prayers = [
   { key: 'isha', name: 'ISHA', arabic: 'العشاء' },
 ];
 
+// Changes on every deploy so running TVs can detect a new version
+const buildId = import.meta.env.DEV ? 'dev' : Date.now().toString(36);
+
 const jummahTimes = iqamaConfig.jummah.khutbah;
 const iqama = iqamaConfig.iqama as Record<string, string>;
 
@@ -30,6 +33,7 @@ function displayIqama(key: string): string {
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#06100d" />
+    <meta name="build-id" content={buildId} />
     <title>Prayer Times - {siteConfig.siteName}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -991,6 +995,19 @@ function displayIqama(key: string): string {
           else refreshData();
         },
       });
+
+      // Auto-update: reload when a newer build has been deployed
+      const BUILD_ID = document.querySelector('meta[name="build-id"]')?.getAttribute('content');
+      async function checkForUpdate() {
+        if (!BUILD_ID || BUILD_ID === 'dev') return;
+        try {
+          const res = await fetch(`/tv/?v=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const m = (await res.text()).match(/name="build-id"\s+content="([^"]+)"/);
+          if (m && m[1] !== BUILD_ID) location.reload();
+        } catch { /* offline; try again next time */ }
+      }
+      setInterval(checkForUpdate, 5 * 60 * 1000);
 
       // Reload just after midnight to pick up new deployments (only when online)
       const now = new Date();
