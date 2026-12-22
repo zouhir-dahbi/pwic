@@ -478,7 +478,7 @@ function displayIqama(key: string): string {
         align-items: center;
         justify-content: center;
         gap: calc(var(--u) * 5);
-        padding: calc(var(--u) * 0.8) calc(var(--u) * 2) calc(var(--u) * 0.3);
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 2) calc(var(--u) * 0.8);
       }
 
       /* Info bar + message bar share one surface */
@@ -670,7 +670,7 @@ function displayIqama(key: string): string {
 
         <section class="table-col">
           <div class="prayer-header">
-            <span>Starts</span>
+            <span>Adhan</span>
             <span>Prayer</span>
             <span>Iqamah</span>
           </div>
@@ -931,9 +931,6 @@ function displayIqama(key: string): string {
       }
 
       // ── Rotating message bar ──
-      const DEFAULT_MESSAGES = [
-        'Jazakum Allahu khayran for supporting your masjid \u2014 pwicva.org/give',
-      ];
       let announcements: string[] = [];
       let msgIndex = -1;
       const msgBar = document.getElementById('v-msg-bar')!;
@@ -948,19 +945,18 @@ function displayIqama(key: string): string {
       }
 
       function showNextMessage() {
-        const queue = [
-          ...announcements.map((text) => ({ text, announcement: true })),
-          ...DEFAULT_MESSAGES.map((text) => ({ text, announcement: false })),
-        ];
-        msgIndex = (msgIndex + 1) % queue.length;
-        const item = queue[msgIndex];
-        msgText.textContent = item.text;
-        msgTag.hidden = !item.announcement;
+        // No announcements in the sheet: hide the bar entirely
+        msgBar.hidden = announcements.length === 0;
+        if (announcements.length === 0) return;
+        msgIndex = (msgIndex + 1) % announcements.length;
+        msgText.textContent = announcements[msgIndex];
+        msgTag.hidden = false;
         msgText.classList.remove('long');
         if (msgText.scrollWidth > msgText.clientWidth) msgText.classList.add('long');
       }
 
       function rotateMessages() {
+        if (announcements.length < 2) return;
         msgBar.classList.add('fading');
         setTimeout(() => {
           showNextMessage();
